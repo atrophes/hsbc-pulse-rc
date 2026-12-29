@@ -1,0 +1,523 @@
+<!doctype html>
+<html lang="zh-CN">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <meta name="color-scheme" content="light dark" />
+    <title>汇丰 Pulse 奖赏钱 (RC) 对账中心 — 返现额度与 Travel Guru 追踪</title>
+    <link rel="stylesheet" href="./styles.css" />
+  </head>
+  <body>
+    <header class="topbar">
+      <div class="topbar-inner">
+        <div class="brand">
+          <div class="brand-mark" aria-hidden="true"></div>
+          <div>
+            <h1 data-i18n="brandTitle">汇丰 Pulse 奖赏钱 (RC) 对账中心</h1>
+            <p class="subtitle" data-i18n="brandSubtitle">
+              四层奖赏钱明细核对 · 返现上限监控 · Travel Guru 进度 · Reward+ 户口核对
+            </p>
+          </div>
+        </div>
+        <div class="topbar-actions">
+          <button type="button" class="btn btn-sync" id="btn-open-sync">
+            <span class="sync-dot" id="sync-status-dot" aria-hidden="true"></span>
+            <span data-i18n="btnSync">iPhone 自动同步</span>
+          </button>
+          <button type="button" class="btn btn-primary" id="btn-open-import" data-i18n="btnImport">
+            导入汇丰账单 (PDF / CSV)
+          </button>
+          <button type="button" class="btn btn-secondary" id="btn-open-add" data-i18n="btnAdd">
+            + 手动记一笔
+          </button>
+          <button type="button" class="btn btn-ghost" id="btn-export-csv" data-i18n="btnExport">
+            导出 CSV
+          </button>
+          <button type="button" class="btn btn-ghost" id="btn-reset-demo" data-i18n="btnDemo">
+            加载示例
+          </button>
+          <button type="button" class="btn btn-lang" id="btn-lang-toggle" aria-label="Switch language">
+            中文 / EN
+          </button>
+        </div>
+      </div>
+    </header>
+
+    <main class="container">
+      <div id="toast-banner" class="toast" role="status" aria-live="polite" hidden></div>
+
+      <!-- Program Configuration Bar -->
+      <section class="panel config-bar" aria-labelledby="config-heading">
+        <div class="section-head compact">
+          <h2 id="config-heading" data-i18n="configHeading">卡片规则与计划设置</h2>
+          <span class="badge badge-neutral" id="privacy-pill" data-i18n="privacyPill">
+            100% 本地运行 · 数据仅保存在你的浏览器
+          </span>
+        </div>
+        <form id="settings-form" class="config-grid" aria-labelledby="config-heading">
+          <div class="control-group">
+            <label for="cfg-rules-year" data-i18n="cfgRulesLabel">内地/澳门二维码及移动支付规则</label>
+            <select id="cfg-rules-year" name="rulesYear">
+              <option value="2026" data-i18n="cfgRules2026">2026 年规则 (+2.0%，每半年上限 HK$80,000)</option>
+              <option value="2027" data-i18n="cfgRules2027">2027 年规则 (月消费满 ¥3,000 后 +2.6%，月封顶 100 RC)</option>
+            </select>
+          </div>
+
+          <div class="control-group">
+            <label for="cfg-guru-tier" data-i18n="cfgGuruLabel">Travel Guru 旅游计划等级</label>
+            <select id="cfg-guru-tier" name="guruTier">
+              <option value="off" data-i18n="cfgGuruOff">未加入 (关闭)</option>
+              <option value="go" data-i18n="cfgGuruGo">GO 级旅人 (+3%，上限 $500 RC)</option>
+              <option value="ging" data-i18n="cfgGuruGing">GING 级旅人 (+4%，上限 $1,200 RC)</option>
+              <option value="guru" data-i18n="cfgGuruGuru">GURU 级旅人 (+6%，上限 $2,200 RC)</option>
+            </select>
+          </div>
+
+          <div class="control-group">
+            <label for="cfg-active-month" data-i18n="cfgMonthLabel">当前核对月份</label>
+            <input type="month" id="cfg-active-month" name="activeMonth" value="2026-12" />
+          </div>
+
+          <div class="control-group">
+            <label for="cfg-fx-rate" data-i18n="cfgFxLabel">人民币 → 港币汇率</label>
+            <input
+              type="text"
+              inputmode="decimal"
+              id="cfg-fx-rate"
+              name="rmbToHkd"
+              value="1.08"
+              pattern="^\d+(\.\d+)?$"
+            />
+          </div>
+
+          <div class="control-group checkbox-group">
+            <input type="checkbox" id="cfg-world-reg" name="worldRegistered" checked />
+            <label for="cfg-world-reg" data-i18n="cfgWorldReg">已在 Reward+ 登记“最红自主奖赏—赏世界 5X (+2.0%)”</label>
+          </div>
+        </form>
+      </section>
+
+      <!-- Top KPI Strip -->
+      <section class="kpi-grid" aria-label="RewardCash Key Metrics">
+        <article class="kpi-card">
+          <span class="kpi-label" data-i18n="kpiSpend">账单总消费 (折合港币)</span>
+          <strong class="kpi-value" id="kpi-spend">HK$0.00</strong>
+          <span class="kpi-sub" id="kpi-spend-pools">RMB 0 · HKD 0</span>
+        </article>
+        <article class="kpi-card highlight">
+          <span class="kpi-label" data-i18n="kpiExpRc">预计应得总 RC</span>
+          <strong class="kpi-value" id="kpi-exp-rc">0.00 RC</strong>
+          <span class="kpi-sub" id="kpi-blended-rate">0.00%</span>
+        </article>
+        <article class="kpi-card">
+          <span class="kpi-label" data-i18n="kpiActRc">已入账 vs 待入账 RC</span>
+          <strong class="kpi-value" id="kpi-act-rc">0.00 RC</strong>
+          <span class="kpi-sub" id="kpi-pending-rc">0.00 RC</span>
+        </article>
+        <article class="kpi-card">
+          <span class="kpi-label" data-i18n="kpiHealth">对账健康状态</span>
+          <strong class="kpi-value" id="kpi-health">已对齐</strong>
+          <span class="kpi-sub" id="kpi-tx-count">0 笔交易</span>
+        </article>
+      </section>
+
+      <!-- 4-Layer Cap Limits & Travel Guru Sightline -->
+      <section class="panel" aria-labelledby="caps-heading">
+        <div class="section-head">
+          <div>
+            <h2 id="caps-heading" data-i18n="capsHeading">各层返现上限 &amp; Travel Guru 进度一览</h2>
+            <p class="section-desc" data-i18n="capsDesc">实时追踪每一层奖励的剩余额度，避免刷爆上限或错过达标门槛。</p>
+          </div>
+        </div>
+        <div class="caps-grid" id="caps-container"></div>
+      </section>
+
+      <!-- HSBC Reward+ RC Account Balance Reconciliation Panel -->
+      <section class="panel rc-account-panel" aria-labelledby="rc-acc-heading">
+        <div class="section-head">
+          <div>
+            <h2 id="rc-acc-heading" data-i18n="rcAccHeading">Reward+ 奖赏钱 (RC) 户口总账核对</h2>
+            <p class="section-desc" data-i18n="rcAccDesc">
+              把 HSBC Reward+ App 首页显示的“港币 RC 余额”和“人民币 RC 余额”填在下面，系统自动核对你的账单应得 RC 与 Reward+ 实际户口余额是否一致。
+            </p>
+          </div>
+        </div>
+        <div class="rc-acc-grid">
+          <!-- RMB Pool -->
+          <div class="rc-pool-card" data-pool="rmb">
+            <div class="cap-top">
+              <h3 class="cap-title" data-i18n="rcAccRmbPool">人民币 RC 户口 (RMB Pool)</h3>
+              <span class="badge" id="rc-rmb-badge">已对齐</span>
+            </div>
+            <div class="rc-pool-inputs">
+              <div class="control-group">
+                <label for="rc-rmb-opening" data-i18n="rcAccOpening">期初余额 (账单前已有 RC)</label>
+                <input type="text" inputmode="decimal" id="rc-rmb-opening" value="120.00" />
+              </div>
+              <div class="control-group">
+                <label for="rc-rmb-redeemed" data-i18n="rcAccRedeemed">本期已用 / 已抵扣 / 已转出 RC</label>
+                <input type="text" inputmode="decimal" id="rc-rmb-redeemed" value="0.00" />
+              </div>
+              <div class="control-group">
+                <label for="rc-rmb-batch" data-i18n="rcAccBatch">本期已收到的批量推广/Guru RC</label>
+                <input type="text" inputmode="decimal" id="rc-rmb-batch" value="0.00" />
+              </div>
+              <div class="control-group">
+                <label for="rc-rmb-actual" data-i18n="rcAccActual">Reward+ App 当前显示余额</label>
+                <input type="text" inputmode="decimal" id="rc-rmb-actual" value="334.92" />
+              </div>
+            </div>
+            <div class="rc-pool-summary" id="rc-rmb-summary"></div>
+          </div>
+
+          <!-- HKD Pool -->
+          <div class="rc-pool-card" data-pool="hkd">
+            <div class="cap-top">
+              <h3 class="cap-title" data-i18n="rcAccHkdPool">港币 RC 户口 (HKD Pool)</h3>
+              <span class="badge" id="rc-hkd-badge">已对齐</span>
+            </div>
+            <div class="rc-pool-inputs">
+              <div class="control-group">
+                <label for="rc-hkd-opening" data-i18n="rcAccOpening">期初余额 (账单前已有 RC)</label>
+                <input type="text" inputmode="decimal" id="rc-hkd-opening" value="450.00" />
+              </div>
+              <div class="control-group">
+                <label for="rc-hkd-redeemed" data-i18n="rcAccRedeemed">本期已用 / 已抵扣 / 已转出 RC</label>
+                <input type="text" inputmode="decimal" id="rc-hkd-redeemed" value="0.00" />
+              </div>
+              <div class="control-group">
+                <label for="rc-hkd-batch" data-i18n="rcAccBatch">本期已收到的批量推广/Guru RC</label>
+                <input type="text" inputmode="decimal" id="rc-hkd-batch" value="0.00" />
+              </div>
+              <div class="control-group">
+                <label for="rc-hkd-actual" data-i18n="rcAccActual">Reward+ App 当前显示余额</label>
+                <input type="text" inputmode="decimal" id="rc-hkd-actual" value="584.56" />
+              </div>
+            </div>
+            <div class="rc-pool-summary" id="rc-hkd-summary"></div>
+          </div>
+        </div>
+      </section>
+
+      <!-- Smart Reminders + Before I Pay Simulator -->
+      <div class="two-col">
+        <section class="panel" aria-labelledby="reminders-heading">
+          <div class="section-head">
+            <div>
+              <h2 id="reminders-heading" data-i18n="remindersHeading">用卡策略与实时提醒</h2>
+              <p class="section-desc" data-i18n="remindersDesc">根据你的剩余上限、2027 门槛、渠道漏损和 Travel Guru 进度自动生成建议。</p>
+            </div>
+          </div>
+          <ul class="reminder-list" id="reminders-list"></ul>
+        </section>
+
+        <section class="panel" aria-labelledby="sim-heading">
+          <div class="section-head">
+            <div>
+              <h2 id="sim-heading" data-i18n="simHeading">“付款前算一算”最优渠道顾问</h2>
+              <p class="section-desc" data-i18n="simDesc">输入准备消费的金额与场景，结合你当前剩余额度，告诉你用哪个渠道返现最高。</p>
+            </div>
+          </div>
+          <form id="sim-form" class="sim-form" aria-labelledby="sim-heading">
+            <div class="sim-inputs">
+              <div class="control-group">
+                <label for="sim-scenario" data-i18n="simScenarioLabel">消费场景</label>
+                <select id="sim-scenario" name="scenario"></select>
+              </div>
+              <div class="control-group">
+                <label for="sim-amount" data-i18n="simAmountLabel">金额</label>
+                <input type="text" inputmode="decimal" id="sim-amount" name="amount" value="2000" required />
+              </div>
+              <div class="control-group">
+                <label for="sim-currency" data-i18n="simCurrencyLabel">币种</label>
+                <select id="sim-currency" name="currency">
+                  <option value="RMB">RMB</option>
+                  <option value="HKD">HKD</option>
+                  <option value="USD">FX (HKD equiv)</option>
+                </select>
+              </div>
+            </div>
+            <div id="sim-results" class="sim-results"></div>
+          </form>
+        </section>
+      </div>
+
+      <!-- Transaction Ledger -->
+      <section class="panel" aria-labelledby="ledger-heading">
+        <div class="section-head">
+          <div>
+            <h2 id="ledger-heading" data-i18n="ledgerHeading">逐笔交易与四层 RC 明细账本</h2>
+            <p class="section-desc" data-i18n="ledgerDesc">
+              点击“标记已入账”即可快速核销 Reward+ 已发放的 RC；点击“编辑”可修改渠道或填入实际入账 RC。
+            </p>
+          </div>
+        </div>
+
+        <search>
+          <form id="filter-form" class="filter-bar" aria-label="Filter transactions">
+            <div class="control-group grow">
+              <label for="flt-query" data-i18n="fltQueryLabel">搜索商户或备注</label>
+              <input
+                type="search"
+                id="flt-query"
+                name="query"
+                placeholder="例如：淘宝、ApplePay、万豪..."
+                autocorrect="off"
+                spellcheck="false"
+              />
+            </div>
+            <div class="control-group">
+              <label for="flt-currency" data-i18n="fltCurrencyLabel">币种池</label>
+              <select id="flt-currency" name="currency">
+                <option value="all" data-i18n="fltCurrAll">全部币种</option>
+                <option value="RMB" data-i18n="fltCurrRmb">人民币池 (RMB)</option>
+                <option value="HKD" data-i18n="fltCurrHkd">港币池 (HKD)</option>
+                <option value="OTHER" data-i18n="fltCurrOther">其他外币</option>
+              </select>
+            </div>
+            <div class="control-group">
+              <label for="flt-channel" data-i18n="fltChannelLabel">支付渠道</label>
+              <select id="flt-channel" name="channel"></select>
+            </div>
+            <div class="control-group">
+              <label for="flt-status" data-i18n="fltStatusLabel">对账状态</label>
+              <select id="flt-status" name="status">
+                <option value="all" data-i18n="fltStatusAll">全部状态</option>
+                <option value="MATCH" data-i18n="fltStatusMatch">已对齐</option>
+                <option value="PENDING_BONUS" data-i18n="fltStatusPending">待补发推广奖励</option>
+                <option value="MISMATCH" data-i18n="fltStatusMismatch">存在差异</option>
+                <option value="EXCLUDED" data-i18n="fltStatusExcluded">不计奖赏</option>
+              </select>
+            </div>
+          </form>
+        </search>
+
+        <div tabindex="0" role="region" aria-labelledby="ledger-heading" class="table-wrapper">
+          <table class="ledger-table">
+            <caption class="visually-hidden">
+              HSBC Pulse transactions with Base, World 5X, QR/Mobile, Travel Guru, and Credited RC comparison
+            </caption>
+            <thead>
+              <tr>
+                <th scope="col" data-i18n="thPostDate">记账日期</th>
+                <th scope="col" data-i18n="thMerchant">商户与支付渠道</th>
+                <th scope="col" class="num" data-i18n="thAmount">交易金额</th>
+                <th scope="col" class="num" data-i18n="thBase">基本 (0.4%)</th>
+                <th scope="col" class="num" data-i18n="thWorld">赏世界 (+2%)</th>
+                <th scope="col" class="num" data-i18n="thPromo">二维码/移动</th>
+                <th scope="col" class="num" data-i18n="thGuru">Travel Guru</th>
+                <th scope="col" class="num" data-i18n="thExpRc">预计 RC</th>
+                <th scope="col" class="num" data-i18n="thCredited">已入账 RC</th>
+                <th scope="col" data-i18n="thStatus">状态</th>
+                <th scope="col" data-i18n="thActions">操作</th>
+              </tr>
+            </thead>
+            <tbody id="ledger-body"></tbody>
+          </table>
+        </div>
+      </section>
+    </main>
+
+    <!-- Native Modal Dialog: Add / Edit Transaction -->
+    <dialog id="tx-dialog" closedby="any" aria-labelledby="tx-dialog-title">
+      <div class="dialog-header">
+        <h1 id="tx-dialog-title">新增交易记录</h1>
+        <button type="button" class="btn-icon" id="tx-dialog-close" aria-label="Close dialog">&times;</button>
+      </div>
+      <form id="tx-form" class="dialog-form">
+        <input type="hidden" id="tx-id" name="id" />
+        <div class="form-grid-2">
+          <div class="control-group">
+            <label for="tx-date" data-i18n="txDate">交易日期</label>
+            <input type="date" id="tx-date" name="txDate" required />
+          </div>
+          <div class="control-group">
+            <label for="tx-post-date" data-i18n="txPostDate">记账日期</label>
+            <input type="date" id="tx-post-date" name="postDate" required />
+          </div>
+        </div>
+
+        <div class="control-group">
+          <label for="tx-merchant" data-i18n="txMerchant">商户名称</label>
+          <input type="text" id="tx-merchant" name="merchant" required placeholder="APPLEPAY SHENZHEN SUPERMARKET" />
+        </div>
+
+        <div class="form-grid-3">
+          <div class="control-group">
+            <label for="tx-currency" data-i18n="txCurrency">币种</label>
+            <select id="tx-currency" name="currency" required>
+              <option value="RMB">RMB</option>
+              <option value="HKD">HKD</option>
+              <option value="MOP">MOP</option>
+              <option value="USD">USD (HKD equiv)</option>
+              <option value="JPY">JPY (HKD equiv)</option>
+            </select>
+          </div>
+          <div class="control-group">
+            <label for="tx-amount" data-i18n="txAmount">金额</label>
+            <input type="text" inputmode="decimal" id="tx-amount" name="amount" required pattern="^\d+(\.\d{1,2})?$" />
+          </div>
+          <div class="control-group">
+            <label for="tx-region" data-i18n="txRegion">消费地区</label>
+            <select id="tx-region" name="region" required></select>
+          </div>
+        </div>
+
+        <div class="control-group">
+          <label for="tx-channel" data-i18n="txChannel">支付渠道</label>
+          <select id="tx-channel" name="channel" required></select>
+          <span class="field-hint" id="tx-channel-hint"></span>
+        </div>
+
+        <div class="checkbox-inline">
+          <input type="checkbox" id="tx-booking" name="isTravelBooking" />
+          <label for="tx-booking" data-i18n="txBookingLabel">合资格机票 / 酒店 / 邮轮预订（单笔 ≥ HK$800 计入 Travel Guru 升级次数）</label>
+        </div>
+
+        <fieldset class="rc-fieldset">
+          <legend data-i18n="txRcLegend">Reward+ 实际已入账 RC（选填，未入账可保留 0）</legend>
+          <div class="form-grid-4">
+            <div class="control-group">
+              <label for="tx-act-base" data-i18n="thBase">基本 (0.4%)</label>
+              <input type="text" inputmode="decimal" id="tx-act-base" name="actualBaseRc" value="0" />
+            </div>
+            <div class="control-group">
+              <label for="tx-act-world" data-i18n="thWorld">赏世界 (+2%)</label>
+              <input type="text" inputmode="decimal" id="tx-act-world" name="actualWorldRc" value="0" />
+            </div>
+            <div class="control-group">
+              <label for="tx-act-promo" data-i18n="thPromo">二维码/移动</label>
+              <input type="text" inputmode="decimal" id="tx-act-promo" name="actualPromoRc" value="0" />
+            </div>
+            <div class="control-group">
+              <label for="tx-act-guru" data-i18n="thGuru">Travel Guru</label>
+              <input type="text" inputmode="decimal" id="tx-act-guru" name="actualGuruRc" value="0" />
+            </div>
+          </div>
+        </fieldset>
+
+        <div class="control-group">
+          <label for="tx-notes" data-i18n="txNotes">备注</label>
+          <input type="text" id="tx-notes" name="notes" />
+        </div>
+
+        <div class="dialog-actions">
+          <button type="button" class="btn btn-ghost" id="tx-cancel-btn" data-i18n="btnCancel">取消</button>
+          <button type="submit" class="btn btn-primary" id="tx-save-btn" data-i18n="btnSaveTx">保存交易</button>
+        </div>
+      </form>
+    </dialog>
+
+    <!-- Native Modal Dialog: Import HSBC PDF eStatement / CSV / Text -->
+    <dialog id="import-dialog" closedby="any" aria-labelledby="import-dialog-title">
+      <div class="dialog-header">
+        <h1 id="import-dialog-title" data-i18n="importModalTitle">导入汇丰账单 — 3 种传输方式（100% 本地解析）</h1>
+        <button type="button" class="btn-icon" id="import-dialog-close" aria-label="Close dialog">&times;</button>
+      </div>
+      <div class="dialog-body">
+        <div class="info-callout">
+          <strong data-i18n="importHowToTitle">如何把你的汇丰账单导入这里？</strong>
+          <ol id="import-steps-list" class="howto-list"></ol>
+        </div>
+
+        <form id="import-form" class="dialog-form">
+          <div class="control-group">
+            <label for="import-file" data-i18n="importFileLabel">上传汇丰 PDF 电子结单 或 CSV 文件</label>
+            <input type="file" id="import-file" name="file" accept=".pdf,.csv,text/csv,application/pdf" />
+            <span class="field-hint" data-i18n="importFileHint">支持汇丰香港双币月结单 PDF（自动区分港币 / 人民币子账户）与 CSV 账单。</span>
+          </div>
+
+          <div class="control-group">
+            <label for="import-pdf-pwd" data-i18n="importPdfPwdLabel">PDF 密码（若汇丰月结单有加密，例如身份证/生日，留空表示无密码）</label>
+            <input type="password" id="import-pdf-pwd" name="pdfPassword" autocomplete="off" />
+          </div>
+
+          <div class="control-group">
+            <label for="import-text" data-i18n="importTextLabel">或者直接粘贴账单文字行</label>
+            <textarea
+              id="import-text"
+              name="rawText"
+              rows="6"
+              placeholder="RMB SUB-ACCOUNT&#10;03 DEC 04 DEC APPLEPAY SHENZHEN SUPERMARKET 1,250.00&#10;06 DEC 07 DEC QR CLOUDQUICKPASS DINING 2,500.00"
+            ></textarea>
+          </div>
+
+          <div class="checkbox-inline">
+            <input type="checkbox" id="import-replace" name="replaceExisting" />
+            <label for="import-replace" data-i18n="importReplaceLabel">替换现有交易记录（不勾选 = 追加到当前账本）</label>
+          </div>
+
+          <div id="import-feedback" class="import-feedback" role="status" aria-live="polite"></div>
+
+          <div class="dialog-actions">
+            <button type="button" class="btn btn-ghost" id="import-cancel-btn" data-i18n="btnCancel">取消</button>
+            <button type="submit" class="btn btn-primary" id="import-submit-btn" data-i18n="btnParseImport">立即解析并导入</button>
+          </div>
+        </form>
+      </div>
+    </dialog>
+
+    <!-- Native Modal Dialog: iPhone Auto-Sync & Private Cloud Setup -->
+    <dialog id="sync-dialog" closedby="any" aria-labelledby="sync-dialog-title">
+      <div class="dialog-header">
+        <h1 id="sync-dialog-title" data-i18n="syncModalTitle">iPhone 实时自动同步 &amp; 云端私有库配置</h1>
+        <button type="button" class="btn-icon" id="sync-dialog-close" aria-label="Close dialog">&times;</button>
+      </div>
+      <div class="dialog-body">
+        <div class="info-callout" data-i18n="syncPrivacyCallout">
+          数据安全：所有交易与 Reward+ 余额仅存入你自己的私有 GitHub 仓库（atrophes/hsbc-pulse-rc-data），Token 仅保存在你当前浏览器与 iPhone 快捷指令中。
+        </div>
+
+        <form id="sync-form" class="dialog-form">
+          <div class="control-group">
+            <label for="sync-repo" data-i18n="syncRepoLabel">私有数据仓库 (owner/repo)</label>
+            <input type="text" id="sync-repo" name="repo" value="atrophes/hsbc-pulse-rc-data" required autocorrect="off" autocapitalize="none" spellcheck="false" />
+          </div>
+
+          <div class="control-group">
+            <label for="sync-token" data-i18n="syncTokenLabel">GitHub 细粒度访问令牌 (Fine-grained PAT)</label>
+            <div class="input-with-btn">
+              <input type="password" id="sync-token" name="token" placeholder="github_pat_..." autocomplete="off" />
+              <button type="button" class="btn btn-ghost" id="btn-toggle-token" aria-pressed="false">👁</button>
+            </div>
+            <span class="field-hint" data-i18n="syncTokenHint">仅需授予该私有仓库 Issues (Read &amp; Write) 和 Contents (Read &amp; Write) 权限。</span>
+          </div>
+
+          <div class="checkbox-inline">
+            <input type="checkbox" id="sync-auto-load" name="autoSyncOnLoad" checked />
+            <label for="sync-auto-load" data-i18n="syncAutoLabel">打开网页时自动从云端拉取 iPhone 新交易并同步</label>
+          </div>
+
+          <div class="control-group">
+            <label for="sync-webhook-url" data-i18n="syncWebhookUrlLabel">iPhone 快捷指令 Webhook 接口地址 (POST)</label>
+            <div class="input-with-btn">
+              <input type="text" id="sync-webhook-url" readonly value="https://api.github.com/repos/atrophes/hsbc-pulse-rc-data/issues" />
+              <button type="button" class="btn btn-secondary" id="btn-copy-webhook" data-i18n="btnCopy">复制</button>
+            </div>
+          </div>
+
+          <div id="sync-feedback" class="import-feedback" role="status" aria-live="polite"></div>
+
+          <div class="dialog-actions">
+            <button type="button" class="btn btn-ghost" id="btn-test-webhook" data-i18n="btnTestWebhook">发送测试 Apple Pay 交易</button>
+            <button type="submit" class="btn btn-primary" id="btn-sync-now" data-i18n="btnSyncNow">立即同步</button>
+          </div>
+        </form>
+
+        <details class="sync-guide" open>
+          <summary data-i18n="syncGuideTitle">iPhone 快捷指令 (Shortcuts) 2 分钟配置步骤</summary>
+          <div class="sync-guide-block">
+            <h3 data-i18n="syncGuideAuto1Title">自动化 1：Apple Pay 实时捕捉</h3>
+            <ol id="sync-auto1-list" class="howto-list"></ol>
+          </div>
+          <div class="sync-guide-block">
+            <h3 data-i18n="syncGuideAuto2Title">自动化 2：#HSBCnotice 短信捕捉</h3>
+            <ol id="sync-auto2-list" class="howto-list"></ol>
+          </div>
+        </details>
+      </div>
+    </dialog>
+
+    <script type="module" src="./app.js"></script>
+  </body>
+</html>
